@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Celestial Clock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a1a;
+      --navy: #0d1b2a;
+      --gold: #f0c040;
+      --amber: #e8a020;
+      --teal: #4ecdc4;
+      --blue: #a8d8ea;
+      --muted: #6a7fa8;
+      --text: #ccd6f6;
+      --glow-gold: 0 0 12px #f0c04088, 0 0 28px #f0c04044;
+      --glow-teal: 0 0 12px #4ecdc488, 0 0 28px #4ecdc444;
+      --glow-blue: 0 0 8px #a8d8ea66;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* ── Star field ── */
+    #stars {
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ── */
+    #app {
+      position: relative; z-index: 1;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 1fr;
+      gap: 0;
+      align-items: center;
+    }
+
+    header {
+      text-align: center;
+      padding: 1.5rem 1rem 0.5rem;
+    }
+
+    header h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.2rem, 4vw, 2.2rem);
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      text-shadow: var(--glow-gold);
+      text-transform: uppercase;
+    }
+
+    header p.subtitle {
+      font-size: 0.75rem;
+      letter-spacing: 0.25em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-top: 0.25rem;
+    }
+
+    /* ── Main stage ── */
+    #stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2rem;
+      padding: 1.5rem 1rem;
+    }
+
+    /* ── Clock ── */
+    #clock-wrap {
+      position: relative;
+      width: min(320px, 80vw);
+      height: min(320px, 80vw);
+    }
+
+    #clock-canvas {
+      width: 100%; height: 100%;
+      filter: drop-shadow(0 0 18px #4ecdc466) drop-shadow(0 0 40px #4ecdc422);
+    }
+
+    /* ── Digital time below clock ── */
+    #digital-time {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.4rem, 5vw, 2.4rem);
+      font-weight: 700;
+      color: var(--teal);
+      text-shadow: var(--glow-teal);
+      letter-spacing: 0.12em;
+      margin-top: -0.5rem;
+    }
+
+    /* ── Info grid ── */
+    #info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      width: 100%;
+      max-width: 900px;
+      padding: 0 1rem;
+    }
+
+    .card {
+      background: rgba(13, 27, 42, 0.7);
+      border: 1px solid rgba(78, 205, 196, 0.15);
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+      transition: border-color 0.3s;
+    }
+    .card:hover { border-color: rgba(78,205,196,0.35); }
+
+    .card-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.6rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    /* Moon */
+    #moon-icon {
+      font-size: 2.8rem;
+      line-height: 1;
+      margin-bottom: 0.4rem;
+      display: block;
+    }
+    #moon-name {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      color: var(--gold);
+      text-shadow: var(--glow-gold);
+      letter-spacing: 0.08em;
+    }
+    #moon-illum {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+    }
+
+    /* Sun arc */
+    #sun-arc-canvas {
+      width: 100%;
+      height: 90px;
+      margin-bottom: 0.5rem;
+    }
+    #sun-times {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--blue);
+    }
+    #sun-geo-msg {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+    }
+
+    /* Day stats */
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-label { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.05em; }
+    .stat-value { font-family: 'Orbitron', sans-serif; font-size: 0.8rem; color: var(--teal); text-shadow: var(--glow-teal); }
+
+    footer {
+      text-align: center;
+      padding: 1rem;
+      font-size: 0.65rem;
+      color: rgba(106,127,168,0.4);
+      letter-spacing: 0.1em;
+    }
+
+    /* Responsive tweaks */
+    @media (max-width: 500px) {
+      #info-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<div id="app">
+  <header>
+    <h1>✦ Celestial Clock ✦</h1>
+    <p class="subtitle" id="date-header">Loading...</p>
+  </header>
+
+  <div id="stage">
+    <div id="clock-wrap">
+      <canvas id="clock-canvas"></canvas>
+    </div>
+    <div id="digital-time">--:--:--</div>
+
+    <div id="info-grid">
+
+      <!-- Moon Phase -->
+      <div class="card" id="moon-card">
+        <div class="card-title">🌙 Moon Phase</div>
+        <span id="moon-icon">🌑</span>
+        <div id="moon-name">Calculating...</div>
+        <div id="moon-illum"></div>
+      </div>
+
+      <!-- Sunrise / Sunset -->
+      <div class="card" id="sun-card">
+        <div class="card-title">☀️ Sun Arc</div>
+        <canvas id="sun-arc-canvas" width="400" height="90"></canvas>
+        <div id="sun-times">
+          <span id="sunrise-label">--:--</span>
+          <span id="sunset-label">--:--</span>
+        </div>
+        <div id="sun-geo-msg">Requesting location...</div>
+      </div>
+
+      <!-- Day Stats -->
+      <div class="card" id="stats-card">
+        <div class="card-title">📅 Day Stats</div>
+        <div class="stat-row">
+          <span class="stat-label">Date</span>
+          <span class="stat-value" id="stat-date">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Day of Year</span>
+          <span class="stat-value" id="stat-doy">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Until Sunset</span>
+          <span class="stat-value" id="stat-sunset">—</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Time Zone</span>
+          <span class="stat-value" id="stat-tz">—</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>Celestial Clock &nbsp;·&nbsp; All calculations local &nbsp;·&nbsp; No data leaves your device</footer>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   CELESTIAL CLOCK — Vanilla JS
+═══════════════════════════════════════════════════════════════ */
+
+// ── Stars ──────────────────────────────────────────────────────
+(function initStars() {
+  const c = document.getElementById('stars');
+  const ctx = c.getContext('2d');
+  let stars = [];
+
+  function resize() {
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+    buildStars();
+    draw();
+  }
+
+  function buildStars() {
+    stars = [];
+    const n = Math.floor((c.width * c.height) / 3000);
+    for (let i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * c.width,
+        y: Math.random() * c.height,
+        r: Math.random() * 1.5 + 0.2,
+        a: Math.random() * 0.8 + 0.2,
+        twinkleSpeed: Math.random() * 0.02 + 0.005,
+        twinkleOffset: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  let frame = 0;
+  function draw() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    frame += 0.016;
+    stars.forEach(s => {
+      const alpha = s.a * (0.6 + 0.4 * Math.sin(frame * s.twinkleSpeed * 60 + s.twinkleOffset));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(200, 220, 255, ${alpha})`;
+      ctx.fill();
+    });
+  }
+
+  function loop() { draw(); requestAnimationFrame(loop); }
+
+  window.addEventListener('resize', resize);
+  resize();
+  loop();
+})();
+
+
+// ── Analog Clock ───────────────────────────────────────────────
+(function initClock() {
+  const canvas = document.getElementById('clock-canvas');
+  const ctx = canvas.getContext('2d');
+  const SIZE = 600;
+  canvas.width = SIZE;
+  canvas.height = SIZE;
+  const cx = SIZE / 2, cy = SIZE / 2, R = SIZE / 2 - 10;
+
+  function drawClock() {
+    const now = new Date();
+    const sec  = now.getSeconds() + now.getMilliseconds() / 1000;
+    const min  = now.getMinutes() + sec / 60;
+    const hour = (now.getHours() % 12) + min / 60;
+
+    ctx.clearRect(0, 0, SIZE, SIZE);
+
+    // Outer glow ring
+    const grad = ctx.createRadialGradient(cx, cy, R * 0.85, cx, cy, R);
+    grad.addColorStop(0, 'rgba(78,205,196,0.0)');
+    grad.addColorStop(1, 'rgba(78,205,196,0.18)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Face
+    const faceGrad = ctx.createRadialGradient(cx, cy - R*0.2, R*0.1, cx, cy, R*0.9);
+    faceGrad.addColorStop(0, '#131a2e');
+    faceGrad.addColorStop(1, '#0a0a1a');
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
+    ctx.fillStyle = faceGrad;
+    ctx.fill();
+
+    // Outer ring stroke
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(78,205,196,0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Inner ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.90, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(78,205,196,0.12)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Hour tick marks
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const outer = R * 0.97;
+      const inner = R * 0.82;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+      ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+      ctx.strokeStyle = 'rgba(240,192,64,0.7)';
+      ctx.lineWidth = i % 3 === 0 ? 3 : 1.5;
+      ctx.stroke();
+    }
+
+    // Minute tick marks
+    for (let i = 0; i < 60; i++) {
+      if (i % 5 === 0) continue;
+      const angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+      const outer = R * 0.97;
+      const inner = R * 0.92;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+      ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+      ctx.strokeStyle = 'rgba(168,216,234,0.3)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // ── Hour hand
+    drawHand(hour / 12 * Math.PI * 2, R * 0.52, 8, '#f0c040', 'rgba(240,192,64,0.6)', 18);
+    // ── Minute hand
+    drawHand(min / 60 * Math.PI * 2, R * 0.74, 5, '#e8f4ff', 'rgba(232,244,255,0.5)', 14);
+    // ── Second hand
+    drawHand(sec / 60 * Math.PI * 2, R * 0.84, 2, '#4ecdc4', 'rgba(78,205,196,0.6)', 10);
+
+    // Counter-weight for second hand
+    const secAngle = sec / 60 * Math.PI * 2 - Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(secAngle + Math.PI) * R * 0.18, cy + Math.sin(secAngle + Math.PI) * R * 0.18);
+    ctx.strokeStyle = '#4ecdc4';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Center dot
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#4ecdc4';
+    ctx.shadowColor = '#4ecdc4';
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    requestAnimationFrame(drawClock);
+  }
+
+  function drawHand(angle, length, width, color, glowColor, glowBlur) {
+    const a = angle - Math.PI / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a) * length, cy + Math.sin(a) * length);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = glowBlur;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawClock();
+})();
+
+
+// ── Digital Time & Header ──────────────────────────────────────
+function updateDigital() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('digital-time').textContent = `${h}:${m}:${s}`;
+
+  const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const monNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const dateStr = `${dayNames[now.getDay()]}, ${monNames[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+  document.getElementById('date-header').textContent = dateStr;
+  document.getElementById('stat-date').textContent = dateStr;
+}
+
+setInterval(updateDigital, 1000);
+updateDigital();
+
+
+// ── Moon Phase ─────────────────────────────────────────────────
+(function initMoon() {
+  const knownNewMoon = new Date('2000-01-06T18:14:00Z');
+  const CYCLE = 29.530588853;
+
+  const phases = [
+    { name: 'New Moon',        emoji: '🌑', min: 0,     max: 1.85  },
+    { name: 'Waxing Crescent', emoji: '🌒', min: 1.85,  max: 7.38  },
+    { name: 'First Quarter',   emoji: '🌓', min: 7.38,  max: 11.07 },
+    { name: 'Waxing Gibbous',  emoji: '🌔', min: 11.07, max: 14.77 },
+    { name: 'Full Moon',       emoji: '🌕', min: 14.77, max: 16.61 },
+    { name: 'Waning Gibbous',  emoji: '🌖', min: 16.61, max: 22.15 },
+    { name: 'Last Quarter',    emoji: '🌗', min: 22.15, max: 25.84 },
+    { name: 'Waning Crescent', emoji: '🌘', min: 25.84, max: 29.53 },
+  ];
+
+  function getMoonPhase(date) {
+    const diffMs = date - knownNewMoon;
+    const diffDays = diffMs / (1000 * 60 * 60 * 24);
+    const age = ((diffDays % CYCLE) + CYCLE) % CYCLE;
+    const illum = Math.round((1 - Math.cos((age / CYCLE) * 2 * Math.PI)) / 2 * 100);
+    const phase = phases.find(p => age >= p.min && age < p.max) || phases[0];
+    return { age, illum, phase };
+  }
+
+  function updateMoon() {
+    const { illum, phase } = getMoonPhase(new Date());
+    document.getElementById('moon-icon').textContent = phase.emoji;
+    document.getElementById('moon-name').textContent = phase.name;
+    document.getElementById('moon-illum').textContent = `${illum}% illuminated`;
+  }
+
+  updateMoon();
+  setInterval(updateMoon, 60000);
+})();
+
+
+// ── Solar calculations ─────────────────────────────────────────
+function calcSunTimes(lat, lon, date) {
+  // NOAA simplified solar calculation
+  const JD = date.getTime() / 86400000 + 2440587.5;
+  const n = JD - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) % 360;
+  const g = ((357.528 + 0.9856003 * n) % 360) * Math.PI / 180;
+  const lambda = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180;
+  const epsilon = 23.439 * Math.PI / 180;
+  const sinDec = Math.sin(epsilon) * Math.sin(lambda);
+  const dec = Math.asin(sinDec);
+
+  const latR = lat * Math.PI / 180;
+  const cosH = (Math.cos(90.833 * Math.PI / 180) - Math.sin(latR) * Math.sin(dec)) /
+               (Math.cos(latR) * Math.cos(dec));
+
+  if (cosH > 1)  return null; // polar night
+  if (cosH < -1) return null; // midnight sun
+
+  const H = Math.acos(cosH) * 180 / Math.PI;
+
+  // Equation of time
+  const f = (279.575 + 0.9856474 * n) * Math.PI / 180;
+  const EqT = (-104.7 * Math.sin(f) + 596.2 * Math.sin(2*f) + 4 * Math.sin(3*f)
+               - 12.79 * Math.sin(4*f) - 429.3 * Math.cos(f) - 2 * Math.cos(2*f)
+               + 19.99 * Math.cos(3*f)) / 3600;
+
+  const offset = date.getTimezoneOffset() / 60;
+  const noon = 12 + offset - lon / 15 - EqT;
+  const sunriseUTC = noon - H / 15;
+  const sunsetUTC  = noon + H / 15;
+
+  function utcHoursToDate(h) {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    d.setTime(d.getTime() + h * 3600 * 1000);
+    return d;
+  }
+
+  return {
+    sunrise: utcHoursToDate(sunriseUTC),
+    sunset:  utcHoursToDate(sunsetUTC)
+  };
+}
+
+// ── Sun Arc ────────────────────────────────────────────────────
+let sunData = null;
+
+function drawSunArc(sunrise, sunset) {
+  const canvas = document.getElementById('sun-arc-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const now = new Date();
+  const totalMs = sunset - sunrise;
+  const elapsed = Math.max(0, Math.min(now - sunrise, totalMs));
+  const progress = elapsed / totalMs;
+
+  const PAD = 30;
+  const ARC_CX = W / 2;
+  const ARC_CY = H + 10; // center below canvas to create upward arc
+  const ARC_R  = W / 2 - PAD + 40;
+  const startAngle = Math.PI + Math.asin((H + 10 - (H - 5)) / ARC_R);
+  // Simpler: just use a fixed arc from left to right
+  const SA = Math.PI * 1.1;
+  const EA = Math.PI * 1.9;
+
+  // Track (bg)
+  ctx.beginPath();
+  ctx.arc(ARC_CX, ARC_CY, ARC_R, SA, EA);
+  ctx.strokeStyle = 'rgba(168,216,234,0.12)';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Progress
+  if (progress > 0) {
+    const curAngle = SA + (EA - SA) * progress;
+    const grad = ctx.createLinearGradient(
+      ARC_CX + Math.cos(SA) * ARC_R, ARC_CY + Math.sin(SA) * ARC_R,
+      ARC_CX + Math.cos(EA) * ARC_R, ARC_CY + Math.sin(EA) * ARC_R
+    );
+    grad.addColorStop(0, '#f0c040');
+    grad.addColorStop(1, '#ff8c42');
+    ctx.beginPath();
+    ctx.arc(ARC_CX, ARC_CY, ARC_R, SA, curAngle);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#f0c04088';
+    ctx.shadowBlur = 8;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Sun dot
+    const sunX = ARC_CX + Math.cos(curAngle) * ARC_R;
+    const sunY = ARC_CY + Math.sin(curAngle) * ARC_R;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#f0c040';
+    ctx.shadowColor = '#f0c040';
+    ctx.shadowBlur = 18;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Horizon line
+  const lx1 = ARC_CX + Math.cos(SA) * ARC_R;
+  const ly1 = ARC_CY + Math.sin(SA) * ARC_R;
+  const lx2 = ARC_CX + Math.cos(EA) * ARC_R;
+  const ly2 = ARC_CY + Math.sin(EA) * ARC_R;
+  ctx.beginPath();
+  ctx.moveTo(lx1 - 4, ly1);
+  ctx.lineTo(lx2 + 4, ly2);
+  ctx.strokeStyle = 'rgba(168,216,234,0.2)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function formatTime(date) {
+  const h = date.getHours(), m = date.getMinutes();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${String(m).padStart(2,'0')} ${ampm}`;
+}
+
+function updateSunArc() {
+  if (!sunData) return;
+  const { sunrise, sunset } = sunData;
+  drawSunArc(sunrise, sunset);
+  document.getElementById('sunrise-label').textContent = '🌅 ' + formatTime(sunrise);
+  document.getElementById('sunset-label').textContent = formatTime(sunset) + ' 🌇';
+
+  const now = new Date();
+  const remaining = sunset - now;
+  let statText;
+  if (remaining < 0) {
+    statText = 'Sun has set';
+  } else {
+    const hrs = Math.floor(remaining / 3600000);
+    const mins = Math.floor((remaining % 3600000) / 60000);
+    statText = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+  }
+  document.getElementById('stat-sunset').textContent = statText;
+}
+
+// ── Day Stats ──────────────────────────────────────────────────
+function updateDayStats() {
+  const now = new Date();
+
+  // Day of year
+  const start = new Date(now.getFullYear(), 0, 0);
+  const diff = now - start;
+  const oneDay = 1000 * 60 * 60 * 24;
+  const doy = Math.floor(diff / oneDay);
+  const isLeap = (now.getFullYear() % 4 === 0 && now.getFullYear() % 100 !== 0) || now.getFullYear() % 400 === 0;
+  document.getElementById('stat-doy').textContent = `Day ${doy} of ${isLeap ? 366 : 365}`;
+
+  // Timezone
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  document.getElementById('stat-tz').textContent = tz;
+}
+
+setInterval(() => { updateSunArc(); updateDayStats(); }, 1000);
+updateDayStats();
+
+
+// ── Geolocation ────────────────────────────────────────────────
+if (navigator.geolocation) {
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude: lat, longitude: lon } = pos.coords;
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      sunData = calcSunTimes(lat, lon, today);
+      if (sunData) {
+        document.getElementById('sun-geo-msg').textContent =
+          `📍 ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+        updateSunArc();
+      } else {
+        document.getElementById('sun-geo-msg').textContent = 'Sun data unavailable for your location.';
+      }
+    },
+    err => {
+      document.getElementById('sun-geo-msg').textContent =
+        '📍 Location denied — enable for sun arc';
+      document.getElementById('stat-sunset').textContent = 'N/A';
+    },
+    { timeout: 10000, maximumAge: 3600000 }
+  );
+} else {
+  document.getElementById('sun-geo-msg').textContent = 'Geolocation not supported by your browser.';
+}
+</script>
+</body>
+</html>
